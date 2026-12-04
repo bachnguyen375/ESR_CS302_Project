@@ -21,3 +21,7 @@ results_run*.txt
 span_attention_op/build/
 span_attention_op/*.egg-info/
 span_attention_op/dist/
+
+# Data
+datasets/
+bicubic.py
