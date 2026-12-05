@@ -143,7 +143,7 @@ def evaluate_dataset(dataset_dir, output_dir, scale=4, num_images=100):
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(
-        description="Bicubic Super-Resolution Baseline"
+        description="Bicubic Baseline"
     )
 
     parser.add_argument(

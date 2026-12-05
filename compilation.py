@@ -9,19 +9,19 @@ import torch
 MODELS = {
     0: {
         "name": "bicubic",
-        "script": "bicubic.py",
+        "script": "models/bicubic.py",
         "device_support": False,
     },
 
     1: {
         "name": "lanczos",
-        "script": "lanczos.py",
+        "script": "models/lanczos.py",
         "device_support": False,
     },
 
     2: {
         "name": "span",
-        "script": "span.py",
+        "script": "models/SPAN.py",
         "device_support": True,
     },
 }

@@ -3,7 +3,10 @@ import torch
 from torch import nn as nn
 import torch.nn.functional as F
 
-
+"""
+This SPAN is the original model provided from NTIRE 2026 Challenge
+Modified by Bach to match the visualization
+"""
 class Conv3XC2(nn.Module):
     def __init__(self, c_in, c_out, gain1=1, gain2=0, s=1, groups=1, bias=True, relu=False):
         super(Conv3XC2, self).__init__()
