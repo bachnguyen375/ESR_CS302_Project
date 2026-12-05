@@ -24,4 +24,4 @@ span_attention_op/dist/
 
 # Data
 datasets/
-bicubic.py
+results/test_folder
