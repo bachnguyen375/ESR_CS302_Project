@@ -15,7 +15,7 @@ SCALE=4
 # 1 = Lanczos
 # 2 = SPAN
 
-MODEL_ID=1
+MODEL_ID=0
 
 python3 compilation.py \
     --data_dir "$DATA_DIR" \
