@@ -1,0 +1,19 @@
+Bicubic:
+========== Bicubic Results ==========
+Images evaluated: 100
+Scale factor: x4
+Average PSNR: 23.2356 dB
+Average SSIM: 0.6784
+Average inference time: 0.014658 seconds
+Total inference time: 1.4658 seconds
+=====================================
+
+Lanczos:
+========== Lanczos Results ==========
+Images evaluated: 100
+Scale factor: x4
+Average PSNR: 23.3925 dB
+Average SSIM: 0.6870
+Average inference time: 0.021363 seconds
+Total inference time: 2.1363 seconds
+=====================================

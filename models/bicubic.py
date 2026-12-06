@@ -2,6 +2,9 @@ import os
 import glob
 import argparse
 import numpy as np
+import argparse
+import time
+
 from PIL import Image
 from tqdm import tqdm
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
@@ -94,6 +97,7 @@ def evaluate_dataset(dataset_dir, output_dir, scale=4, num_images=100):
 
     psnr_values = []
     ssim_values = []
+    inference_times = []
 
     for image_path in tqdm(image_paths, desc="Bicubic Evaluation"):
         filename = os.path.basename(image_path)
@@ -113,7 +117,12 @@ def evaluate_dataset(dataset_dir, output_dir, scale=4, num_images=100):
         )
 
         # Upscale
+        start_time = time.perf_counter()
         sr = bicubic_upscale(lr, scale)
+
+        inference_time = time.perf_counter() - start_time
+        inference_times.append(inference_time)
+
         sr = sr.crop((0, 0, width, height))
 
         # Evaluate
@@ -128,15 +137,18 @@ def evaluate_dataset(dataset_dir, output_dir, scale=4, num_images=100):
     # Average metrics
     avg_psnr = np.mean(psnr_values)
     avg_ssim = np.mean(ssim_values)
+    avg_time = np.mean(inference_times)
 
     print("\n========== Bicubic Results ==========")
     print(f"Images evaluated: {len(image_paths)}")
     print(f"Scale factor: x{scale}")
     print(f"Average PSNR: {avg_psnr:.4f} dB")
     print(f"Average SSIM: {avg_ssim:.4f}")
+    print(f"Average inference time: {avg_time:.6f} seconds")
+    print(f"Total inference time: {sum(inference_times):.4f} seconds")
     print("=====================================")
 
-    return avg_psnr, avg_ssim
+    return avg_psnr, avg_ssim, avg_time
 
 
 # Main
