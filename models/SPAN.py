@@ -140,7 +140,7 @@ class Conv3XC2(nn.Module):
             x_pad = F.pad(x, (pad, pad, pad, pad), "constant", 0)
             out = self.conv(x_pad) + self.sk(x)
         else:
-            self.update_params()
+            """Modified foward for stable computation graph"""
             out = self.eval_conv(x)
 
         if self.has_relu:
@@ -533,6 +533,14 @@ class SPAN(nn.Module):
         output = self.upsampler(out)
 
         return output
+
+# Before exporting to ONNX, explicitly update the reparameterized weights once.
+def prepare_span_for_export(model):
+    model.eval()
+    for module in model.modules():
+        if isinstance(module, Conv3XC2):
+            module.update_params()
+    return model
 
 def load_model(model_path, device):
     checkpoint = torch.load(
