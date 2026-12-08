@@ -17,3 +17,13 @@ Average SSIM: 0.6870
 Average inference time: 0.021363 seconds
 Total inference time: 2.1363 seconds
 =====================================
+
+Normal SPAN:
+========== SPAN Results ==========
+Images evaluated: 100
+Scale factor: x4
+Average PSNR: 25.0332 dB
+Average SSIM: 0.7608
+Average inference time: 0.132448 seconds
+Total inference time: 13.2448 seconds
+=====================================
