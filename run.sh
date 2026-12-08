@@ -17,7 +17,7 @@ SCALE=4
 # 3 = SPAN_Quantize INT8 PTQ
 # 4 = SPAN_Quantize INT8 QAT
 
-MODEL_ID=2
+MODEL_ID=3
 
 python3 compilation.py \
     --data_dir "$DATA_DIR" \

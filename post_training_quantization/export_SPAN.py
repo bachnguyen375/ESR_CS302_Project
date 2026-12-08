@@ -12,7 +12,7 @@ from models.SPAN import load_model, prepare_span_for_export
 DEVICE = torch.device("cpu")
 
 CHECKPOINT = "model_zoo/SPAN.pth"
-OUTPUT_PATH = "model_zoo/SPAN.onnx"
+OUTPUT_PATH = "model_zoo/SPAN_int8.onnx"
 
 def export_span():
 
