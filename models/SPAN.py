@@ -2,20 +2,18 @@ from collections import OrderedDict
 import torch
 from torch import nn as nn
 import torch.nn.functional as F
-import time
+import sys
 
 import os
-import glob
 import argparse
-import time
 import os
 import numpy as np
 from PIL import Image
-from tqdm import tqdm
-from skimage.metrics import (
-    peak_signal_noise_ratio,
-    structural_similarity
-)
+
+# Rewire project root
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
+from utils.utils_evaluate import evaluate_dataset
 
 """
 This SPAN is the original model provided from NTIRE 2026 Challenge
@@ -582,28 +580,6 @@ def load_model(model_path, device):
 
     return model
 
-def calculate_metrics(hr, sr):
-    """
-    Calculate PSNR and SSIM between HR and SR images.
-    """
-
-    hr_array = np.array(hr).astype(np.float32)
-    sr_array = np.array(sr).astype(np.float32)
-
-    psnr = peak_signal_noise_ratio(
-        hr_array,
-        sr_array,
-        data_range=255
-    )
-
-    ssim = structural_similarity(
-        hr_array,
-        sr_array,
-        channel_axis=2,
-        data_range=255
-    )
-    return psnr, ssim
-
 def span_upscale(model, lr, device):
     """
     Upscale a PIL LR image using SPAN.
@@ -632,110 +608,11 @@ def span_upscale(model, lr, device):
 
     return Image.fromarray(sr_array)
 
-# Dataset Evaluation
-# Kept in the same structure and output format as bicubic.py.
-def evaluate_dataset(
-    model,
-    dataset_dir,
-    output_dir,
-    scale=4,
-    num_images=100,
-    device=DEVICE
-):
-
+def span_upscale_wrapper(lr, scale, device):
     if scale != 4:
-        raise ValueError(
-            "This SPAN checkpoint/model is configured for x4 upscaling. "
-            "Please use --scale 4."
-        )
+        raise ValueError("SPAN only supports x4.")
 
-    os.makedirs(output_dir, exist_ok=True)
-
-    # Find image files (same filtering and sorting as bicubic.py)
-    image_paths = sorted(
-        glob.glob(os.path.join(dataset_dir, "*"))
-    )
-
-    image_paths = [
-        path for path in image_paths
-        if path.lower().endswith(
-            (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
-        )
-    ]
-
-    # Select first N images
-    image_paths = image_paths[:num_images]
-
-    if len(image_paths) == 0:
-        raise RuntimeError(f"No images found in {dataset_dir}")
-
-    print(f"Found {len(image_paths)} images")
-    print(f"Upscaling factor: x{scale}")
-
-    psnr_values = []
-    ssim_values = []
-    inference_times = []
-
-    for image_path in tqdm(image_paths, desc="SPAN Evaluation"):
-        filename = os.path.basename(image_path)
-
-        with Image.open(image_path) as image:
-            hr = image.convert("RGB")
-
-        width, height = hr.size
-
-        # Generate LR using the same bicubic degradation as bicubic.py
-        lr_size = (
-            max(1, width // scale),
-            max(1, height // scale)
-        )
-
-        lr = hr.resize(
-            lr_size,
-            resample=Image.Resampling.BICUBIC
-        )
-
-        # Upscale (synchronize CUDA so GPU execution is included in timing)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-
-        start_time = time.perf_counter()
-        sr = span_upscale(model, lr, device)
-
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-
-        inference_time = time.perf_counter() - start_time
-        inference_times.append(inference_time)
-
-        # Match original HR dimensions, as in bicubic.py
-        sr = sr.crop((0, 0, width, height))
-
-        # Evaluate
-        psnr, ssim = calculate_metrics(hr, sr)
-        psnr_values.append(psnr)
-        ssim_values.append(ssim)
-
-        # Save reconstructed image
-        save_path = os.path.join(output_dir, filename)
-        sr.save(save_path)
-
-    # Average metrics
-    avg_psnr = np.mean(psnr_values)
-    avg_ssim = np.mean(ssim_values)
-    avg_time = np.mean(inference_times)
-
-    print("\n========== SPAN Results ==========")
-    print(f"Images evaluated: {len(image_paths)}")
-    print(f"Scale factor: x{scale}")
-    print(f"Average PSNR: {avg_psnr:.4f} dB")
-    print(f"Average SSIM: {avg_ssim:.4f}")
-    print(f"Average inference time: {avg_time:.6f} seconds")
-    print(f"Total inference time: {sum(inference_times):.4f} seconds")
-    print("=====================================")
-
-    return avg_psnr, avg_ssim, avg_time
-
+    return span_upscale(model, lr, device)
 
 # Main
 if __name__ == "__main__":
@@ -806,9 +683,10 @@ if __name__ == "__main__":
     model = load_model(args.checkpoint, device)
 
     evaluate_dataset(
-        model=model,
         dataset_dir=args.dataset,
         output_dir=args.output,
+        upscale_fn=span_upscale_wrapper,
+        model_name="SPAN",
         scale=args.scale,
         num_images=args.num_images,
         device=device

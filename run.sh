@@ -7,7 +7,7 @@ SAVE_DIR="./results/test_folder"
 # Device selection: auto, mps, or cpu
 DEVICE="auto"
 
-NUM_IMAGES=100
+NUM_IMAGES=1
 SCALE=4
 
 # Model ID
