@@ -14,6 +14,8 @@ SCALE=4
 # 0 = Bicubic
 # 1 = Lanczos
 # 2 = SPAN
+# 3 = SPAN_Quantize INT8 PTQ
+# 4 = SPAN_Quantize INT8 QAT
 
 MODEL_ID=2
 
