@@ -2,11 +2,36 @@ from collections import OrderedDict
 import torch
 from torch import nn as nn
 import torch.nn.functional as F
+import time
+
+import os
+import glob
+import argparse
+import time
+import os
+import numpy as np
+from PIL import Image
+from tqdm import tqdm
+from skimage.metrics import (
+    peak_signal_noise_ratio,
+    structural_similarity
+)
 
 """
 This SPAN is the original model provided from NTIRE 2026 Challenge
-Modified by Bach to match the visualization
+Modified by Bach to match the codebase
 """
+DATASET_DIR = "datasets/DIV2K_LSDIR_valid_HR"
+OUTPUT_DIR = "results/span"
+MODEL_PATH = "model_zoo/SPAN.pth"
+DEVICE = torch.device(
+    "cuda" if torch.cuda.is_available() else
+    "cpu"
+)
+
+SCALE = 4
+NUM_IMAGES = 100
+
 class Conv3XC2(nn.Module):
     def __init__(self, c_in, c_out, gain1=1, gain2=0, s=1, groups=1, bias=True, relu=False):
         super(Conv3XC2, self).__init__()
@@ -377,8 +402,6 @@ class SlimBlock(nn.Module):
         return y
 
 
-
-
 class SPAB1(nn.Module):
     def __init__(self,
                  in_channels,
@@ -490,7 +513,7 @@ class SPAN(nn.Module):
         self.conv_2 = Conv3XC(feature_channels, feature_channels, gain1=2, s=1)
 
         self.upsampler = pixelshuffle_block(feature_channels, out_channels, upscale_factor=upscale)
-        self.cuda()(torch.randn(1, 3, 256, 256).cuda())
+        # self.cuda()(torch.randn(1, 3, 256, 256).cuda())
 
     def forward(self, x):
         # x = x.type(torch.HalfTensor).cuda()
@@ -513,24 +536,280 @@ class SPAN(nn.Module):
 
         return output
 
+def load_model(model_path, device):
+    checkpoint = torch.load(
+        model_path,
+        map_location="cpu",
+        weights_only=False
+    )
 
-if __name__ == "__main__":
-    from fvcore.nn import FlopCountAnalysis, flop_count_table
-    import time
+    # Support different checkpoint formats
+    if "params_ema" in checkpoint:
+        state_dict = checkpoint["params_ema"]
+    elif "params" in checkpoint:
+        state_dict = checkpoint["params"]
+    elif "state_dict" in checkpoint:
+        state_dict = checkpoint["state_dict"]
+    else:
+        state_dict = checkpoint
 
-    model = SPAN(3, 3, upscale=4, feature_channels=48).cuda()
+    # Remove DataParallel prefix
+    state_dict = {
+        k.replace("module.", ""): v
+        for k, v in state_dict.items()
+    }
+
+    # Automatically detect feature channels from checkpoint
+    feature_channels = state_dict["conv_1.eval_conv.weight"].shape[0]
+
+    print(f"Checkpoint feature channels: {feature_channels}")
+
+    # Construct matching architecture
+    model = SPAN(
+        num_in_ch=3,
+        num_out_ch=3,
+        feature_channels=feature_channels,
+        upscale=4
+    )
+
+    # Load checkpoint
+    model.load_state_dict(state_dict, strict=True)
+
     model.eval()
-    inputs = (torch.rand(1, 3, 256, 256).cuda(),)
-    print(flop_count_table(FlopCountAnalysis(model, inputs)))
+    model = model.to(device)
 
-    total_time = 0
-    input_x = torch.rand(1, 3, 512, 512).cuda()
-    for i in range(100):
-        torch.cuda.empty_cache()
-        sta_time = time.time()
-        model(input_x)
-        one_time = time.time() - sta_time
-        total_time += one_time * 1000
-        print("idx: {} one time: {:.4f} ms".format(i, one_time))
-    print("Avg time: {:.4f}".format(total_time / 100.))
+    print(f"SPAN model loaded successfully on {device}")
 
+    return model
+
+def calculate_metrics(hr, sr):
+    """
+    Calculate PSNR and SSIM between HR and SR images.
+    """
+
+    hr_array = np.array(hr).astype(np.float32)
+    sr_array = np.array(sr).astype(np.float32)
+
+    psnr = peak_signal_noise_ratio(
+        hr_array,
+        sr_array,
+        data_range=255
+    )
+
+    ssim = structural_similarity(
+        hr_array,
+        sr_array,
+        channel_axis=2,
+        data_range=255
+    )
+    return psnr, ssim
+
+def span_upscale(model, lr, device):
+    """
+    Upscale a PIL LR image using SPAN.
+    """
+
+    lr_array = np.array(lr).astype(np.float32) / 255.0
+
+    # HWC -> CHW -> BCHW
+    lr_tensor = torch.from_numpy(
+        lr_array.transpose(2, 0, 1)
+    ).unsqueeze(0).to(device)
+
+    with torch.no_grad():
+        sr_tensor = model(lr_tensor)
+
+    # BCHW -> HWC
+    sr_array = (
+        sr_tensor.squeeze(0)
+        .clamp(0, 1)
+        .cpu()
+        .numpy()
+        .transpose(1, 2, 0)
+    )
+
+    sr_array = (sr_array * 255.0).round().astype(np.uint8)
+
+    return Image.fromarray(sr_array)
+
+# Dataset Evaluation
+# Kept in the same structure and output format as bicubic.py.
+def evaluate_dataset(
+    model,
+    dataset_dir,
+    output_dir,
+    scale=4,
+    num_images=100,
+    device=DEVICE
+):
+
+    if scale != 4:
+        raise ValueError(
+            "This SPAN checkpoint/model is configured for x4 upscaling. "
+            "Please use --scale 4."
+        )
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Find image files (same filtering and sorting as bicubic.py)
+    image_paths = sorted(
+        glob.glob(os.path.join(dataset_dir, "*"))
+    )
+
+    image_paths = [
+        path for path in image_paths
+        if path.lower().endswith(
+            (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
+        )
+    ]
+
+    # Select first N images
+    image_paths = image_paths[:num_images]
+
+    if len(image_paths) == 0:
+        raise RuntimeError(f"No images found in {dataset_dir}")
+
+    print(f"Found {len(image_paths)} images")
+    print(f"Upscaling factor: x{scale}")
+
+    psnr_values = []
+    ssim_values = []
+    inference_times = []
+
+    for image_path in tqdm(image_paths, desc="SPAN Evaluation"):
+        filename = os.path.basename(image_path)
+
+        with Image.open(image_path) as image:
+            hr = image.convert("RGB")
+
+        width, height = hr.size
+
+        # Generate LR using the same bicubic degradation as bicubic.py
+        lr_size = (
+            max(1, width // scale),
+            max(1, height // scale)
+        )
+
+        lr = hr.resize(
+            lr_size,
+            resample=Image.Resampling.BICUBIC
+        )
+
+        # Upscale (synchronize CUDA so GPU execution is included in timing)
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+
+        start_time = time.perf_counter()
+        sr = span_upscale(model, lr, device)
+
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+
+        inference_time = time.perf_counter() - start_time
+        inference_times.append(inference_time)
+
+        # Match original HR dimensions, as in bicubic.py
+        sr = sr.crop((0, 0, width, height))
+
+        # Evaluate
+        psnr, ssim = calculate_metrics(hr, sr)
+        psnr_values.append(psnr)
+        ssim_values.append(ssim)
+
+        # Save reconstructed image
+        save_path = os.path.join(output_dir, filename)
+        sr.save(save_path)
+
+    # Average metrics
+    avg_psnr = np.mean(psnr_values)
+    avg_ssim = np.mean(ssim_values)
+    avg_time = np.mean(inference_times)
+
+    print("\n========== SPAN Results ==========")
+    print(f"Images evaluated: {len(image_paths)}")
+    print(f"Scale factor: x{scale}")
+    print(f"Average PSNR: {avg_psnr:.4f} dB")
+    print(f"Average SSIM: {avg_ssim:.4f}")
+    print(f"Average inference time: {avg_time:.6f} seconds")
+    print(f"Total inference time: {sum(inference_times):.4f} seconds")
+    print("=====================================")
+
+    return avg_psnr, avg_ssim, avg_time
+
+
+# Main
+if __name__ == "__main__":
+
+    parser = argparse.ArgumentParser(
+        description="SPAN Baseline"
+    )
+
+    parser.add_argument(
+        "--scale",
+        type=int,
+        default=SCALE,
+        help="Upscaling factor (default: 4; this checkpoint supports x4)"
+    )
+
+    parser.add_argument(
+        "--num_images",
+        type=int,
+        default=NUM_IMAGES,
+        help="Number of images to evaluate (default: 100)"
+    )
+
+    parser.add_argument(
+        "--dataset",
+        type=str,
+        default=DATASET_DIR,
+        help="Path to HR dataset"
+    )
+
+    parser.add_argument(
+        "--output",
+        type=str,
+        default=OUTPUT_DIR,
+        help="Output directory"
+    )
+
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        default=MODEL_PATH,
+        help="Path to the SPAN checkpoint"
+    )
+
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="auto",
+        choices=["auto", "cpu", "cuda", "mps"],
+        help="Device for inference (default: auto)"
+    )
+
+    args = parser.parse_args()
+    if args.device == "auto":
+        if torch.cuda.is_available():
+            device = torch.device("cuda")
+        elif torch.backends.mps.is_available():
+            device = torch.device("mps")
+        else:
+            device = torch.device("cpu")
+    else:
+        device = torch.device(args.device)
+
+    print(f"Using device: {device}")
+
+    if args.scale != 4:
+        parser.error("This SPAN checkpoint supports x4 upscaling only. Use --scale 4.")
+
+    model = load_model(args.checkpoint, device)
+
+    evaluate_dataset(
+        model=model,
+        dataset_dir=args.dataset,
+        output_dir=args.output,
+        scale=args.scale,
+        num_images=args.num_images,
+        device=device
+    )
