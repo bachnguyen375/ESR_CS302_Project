@@ -24,6 +24,12 @@ MODELS = {
         "script": "models/SPAN.py",
         "device_support": True,
     },
+
+    3: {
+        "name": "span_int8",
+        "script": "post_training_quantization/evaluate_PTQ.py",
+        "device_support": False,
+    },
 }
 
 
@@ -69,7 +75,9 @@ def run_model(args):
     device = select_device(args.device)
 
     # Bicubic uses NumPy and runs on CPU
-    if not model["device_support"]:
+    if model["device_support"]:
+        device = select_device(args.device)
+    else:
         device = "cpu"
 
     output_dir = os.path.join(
