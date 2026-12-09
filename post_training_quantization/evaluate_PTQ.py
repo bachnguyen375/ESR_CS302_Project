@@ -17,6 +17,7 @@ from utils.utils_evaluate import evaluate_dataset
 PTQ Implementation
 @author: Bach
 """
+
 DATASET_DIR = "datasets/DIV2K_LSDIR_valid_HR"
 OUTPUT_DIR = "results/span_int8"
 MODEL_PATH = "model_zoo/SPAN_int8.onnx"
@@ -29,7 +30,6 @@ NUM_IMAGES = 100
 
 
 class SPANINT8:
-
     def __init__(self, model_path):
 
         self.session = ort.InferenceSession(

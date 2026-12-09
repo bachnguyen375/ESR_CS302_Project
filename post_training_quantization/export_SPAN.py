@@ -12,7 +12,7 @@ from models.SPAN import load_model, prepare_span_for_export
 DEVICE = torch.device("cpu")
 
 CHECKPOINT = "model_zoo/SPAN.pth"
-OUTPUT_PATH = "model_zoo/SPAN_int8.onnx"
+OUTPUT_PATH = "model_zoo/SPAN.onnx"
 
 def export_span():
 
@@ -22,7 +22,7 @@ def export_span():
     model.eval()
 
     # Dummy LR image: RGB, normalized [0, 1]
-    dummy_input = torch.randn(1, 3, 64, 64)
+    dummy_input = torch.rand(1, 3, 64, 64)
 
     torch.onnx.export(
         model,
