@@ -22,7 +22,7 @@ MODELS = {
     2: {
         "name": "span",
         "script": "models/SPAN.py",
-        "device_support": True,
+        "device_support": False, # If true, run on mps
     },
 
     3: {

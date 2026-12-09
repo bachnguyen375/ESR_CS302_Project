@@ -2,11 +2,10 @@ from collections import OrderedDict
 import torch
 from torch import nn as nn
 import torch.nn.functional as F
-import sys
 
 import os
+import sys
 import argparse
-import os
 import numpy as np
 from PIL import Image
 
@@ -676,8 +675,6 @@ if __name__ == "__main__":
     if args.device == "auto":
         if torch.cuda.is_available():
             device = torch.device("cuda")
-        elif torch.backends.mps.is_available():
-            device = torch.device("mps")
         else:
             device = torch.device("cpu")
     else:

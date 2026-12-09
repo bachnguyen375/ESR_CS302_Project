@@ -24,6 +24,17 @@ Images evaluated: 100
 Scale factor: x4
 Average PSNR: 25.0332 dB
 Average SSIM: 0.7608
-Average inference time: 0.132448 seconds
-Total inference time: 13.2448 seconds
+Average inference time: 0.507113 seconds
+Total inference time: 50.7113 seconds
 =====================================
+
+SPAN_PTQ_INT8
+========== SPAN_INT8 Results ==========
+Images evaluated: 100
+Scale factor: x4
+Average PSNR: 22.4699 dB
+Average SSIM: 0.5413
+Average inference time: 0.143968 seconds
+Total inference time: 14.3968 seconds
+=====================================
+
