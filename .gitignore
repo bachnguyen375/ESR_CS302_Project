@@ -17,11 +17,7 @@ __pycache__/
 *.log
 results_run*.txt
 
-# Build output (team22 CUDA op)
-span_attention_op/build/
-span_attention_op/*.egg-info/
-span_attention_op/dist/
-
 # Data
 datasets/
 results/test_folder
+quantization_aware_training/test.py
