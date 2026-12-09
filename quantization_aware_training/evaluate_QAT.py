@@ -139,11 +139,13 @@ def tensor_to_image(tensor):
 
 def evaluate_dataset(
     model,
+    output_dir,
     lr_dir,
     hr_dir,
     device,
     max_images=100
 ):
+    os.makedirs(output_dir, exist_ok=True)
 
     lr_paths = sorted(
         glob.glob(os.path.join(lr_dir, "*.png"))
@@ -219,6 +221,12 @@ def evaluate_dataset(
             inference_times.append(elapsed)
 
             sr_image = tensor_to_image(sr)
+            output_path = os.path.join(
+                output_dir,
+                os.path.basename(hr_path)
+            )
+
+            Image.fromarray(sr_image).save(output_path)
 
             if sr_image.shape != hr.shape:
                 raise ValueError(
@@ -280,6 +288,12 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
+    "--output_dir",
+    type=str,
+    default="results/SPAN_QAT"
+)
+
+    parser.add_argument(
         "--qat_checkpoint",
         type=str,
         default="model_zoo/SPAN_QAT.pth"
@@ -319,6 +333,7 @@ if __name__ == "__main__":
 
     evaluate_dataset(
         model=model,
+        output_dir=args.output_dir,
         lr_dir=args.lr_dir,
         hr_dir=args.hr_dir,
         device=device,
