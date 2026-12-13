@@ -1,0 +1,100 @@
+CS302 - POST-TRAINING STRUCTURED CHANNEL PRUNING
+================================================
+
+1. EXPERIMENT OVERVIEW
+----------------------
+Model: SPAN (pretrained)
+Original feature channels: 28
+Pruning method: Post-training structured channel pruning
+Fine-tuning: Not performed
+Upscaling factor: x4
+
+2. DATASET AND EVALUATION
+-------------------------
+Dataset: DIV2K_LSDIR_valid_HR
+Number of images: 100
+Image selection: First 100 images after sorting filenames
+Input generation: Bicubic downsampling from HR to LR
+Evaluation metrics:
+- PSNR (dB)
+- SSIM
+- Average inference time per image
+- Model parameter count
+
+3. EXPERIMENTAL RESULTS
+-----------------------
+
+Original SPAN (28 channels):
+- Parameters: 150,688
+- Parameter reduction: 0%
+- PSNR: 25.0332 dB
+- SSIM: 0.7608
+- Average inference time: 0.507113 s/image
+
+Pruned SPAN (24 channels):
+- Parameters: 112,368
+- Parameter reduction: 25.43%
+- PSNR: 17.8881 dB
+- SSIM: 0.3276
+- Average inference time: 0.409717 s/image
+- Output directory: results/span_pruned_24/
+
+Pruned SPAN (20 channels):
+- Parameters: 79,648
+- Parameter reduction: 47.15%
+- PSNR: 7.9891 dB
+- SSIM: 0.0120
+- Average inference time: 0.412043 s/image
+- Output directory: results/span_pruned/
+
+4. FULL-WIDTH RECONSTRUCTION VALIDATION
+---------------------------------------
+Configuration: 28 channels
+Parameters: 150,688
+PSNR: 25.0459 dB
+SSIM: 0.7613
+Average inference time: 0.479252 s/image
+
+The reconstructed full-width model produced results very
+close to the original SPAN baseline, validating the
+checkpoint reconstruction and weight-transfer procedure.
+
+5. OBSERVATIONS
+---------------
+- Structured pruning successfully reduced the number of
+  model parameters.
+- The 24-channel model reduced parameters by 25.43%.
+- The 20-channel model reduced parameters by 47.15%.
+- Both pruned models experienced substantial degradation
+  in PSNR and SSIM.
+- The current weight-magnitude-based channel selection
+  method did not preserve reconstruction quality.
+- Inference-time improvements were not consistent enough
+  to establish a reliable speedup.
+
+6. LIMITATIONS AND FUTURE WORK
+------------------------------
+- Fine-tuning was not performed after pruning.
+- Investigate activation-based channel importance.
+- Explore improved channel selection strategies.
+- Fine-tune pruned models to recover reconstruction quality.
+- Evaluate the trade-off between model compression,
+  reconstruction quality, and inference efficiency.
+
+7. REPRODUCIBILITY
+------------------
+Pruning script:
+post_training_structured_pruning/prune_SPAN.py
+
+Evaluation script:
+post_training_structured_pruning/evaluate_pruned.py
+
+Original checkpoint:
+model_zoo/SPAN.pth
+
+Pruned checkpoints:
+model_zoo/SPAN_pruned.pth
+model_zoo/SPAN_pruned_24.pth
+
+Full-width validation checkpoint:
+model_zoo/SPAN_test_full.pth
