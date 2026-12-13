@@ -317,33 +317,28 @@ For fair comparisons, hardware, runtime, warm-up, synchronization, and preproces
 The following table is intended to summarize the final experimental results.
 
 Normal SPAN:
-========== SPAN Results ==========
-Images evaluated: 100
-Scale factor: x4
-Average PSNR: 25.0332 dB
-Average SSIM: 0.7608
-Average inference time: 0.507113 seconds
-Total inference time: 50.7113 seconds
-=====================================
+- Images evaluated: 100
+- Scale factor: x4
+- Average PSNR: 25.0332 dB
+- Average SSIM: 0.7608
+- Average inference time: 0.507113 seconds
+- Total inference time: 50.7113 seconds
 
 SPAN_PTQ_INT8
-========== SPAN_INT8 Results ==========
-Images evaluated: 100
-Scale factor: x4
-Average PSNR: 22.4699 dB
-Average SSIM: 0.5413
-Average inference time: 0.143968 seconds
-Total inference time: 14.3968 seconds
-=====================================
+- Images evaluated: 100
+- Scale factor: x4
+- Average PSNR: 22.4699 dB
+- Average SSIM: 0.5413
+- Average inference time: 0.143968 seconds
+- Total inference time: 14.3968 seconds
 
-========== SPAN_QAT Results ==========
-Images evaluated: 100
-Scale factor: x4
-Average PSNR: 23.3316 dB
-Average SSIM: 0.6582
-Average inference time: 0.492098 seconds
-Total inference time: 49.2098 seconds
-=====================================
+SPAN_QAT
+- Images evaluated: 100
+- Scale factor: x4
+- Average PSNR: 23.3316 dB
+- Average SSIM: 0.6582
+- Average inference time: 0.492098 seconds
+- Total inference time: 49.2098 seconds
 
 ### Expected Analysis
 

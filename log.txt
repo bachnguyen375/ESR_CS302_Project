@@ -38,6 +38,7 @@ Average inference time: 0.143968 seconds
 Total inference time: 14.3968 seconds
 =====================================
 
+SPAN_QAT
 ========== SPAN_QAT Results ==========
 Images evaluated: 100
 Scale factor: x4
