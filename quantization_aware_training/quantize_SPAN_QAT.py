@@ -3,12 +3,35 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.autograd import Function
 
-
+"""
+Fake quantization using a straight-through estimator (STE).
+Forward simulates INT8 quantization; backward approximates
+the gradient as identity within the quantization range.
+"""
 class FakeQuantizeSTE(Function):
     """
-    Fake quantization using a straight-through estimator (STE).
-    Forward simulates INT8 quantization; backward approximates
-    the gradient as identity within the quantization range.
+    Apply simulated quantization and dequantization using a
+    Straight-Through Estimator (STE).
+
+    The forward pass simulates integer quantization by rounding
+    and clamping floating-point values to the specified INT8 range.
+    The quantized values are then dequantized back into floating point.
+
+    During backpropagation, the STE approximates the gradient as
+    an identity function, allowing gradients to flow through the
+    non-differentiable rounding operation.
+
+    Args:
+        x (torch.Tensor): Input floating-point tensor.
+        scale (torch.Tensor): Quantization scaling factor.
+        zero_point (torch.Tensor): Quantization zero-point.
+        qmin (int): Minimum representable quantized value.
+        qmax (int): Maximum representable quantized value.
+        axis (int): Quantization axis. A negative value indicates
+            per-tensor quantization; otherwise, per-channel quantization.
+
+    Returns:
+        torch.Tensor: Fake-quantized floating-point tensor.
     """
 
     @staticmethod
@@ -31,12 +54,36 @@ class FakeQuantizeSTE(Function):
 
 class MovingRangeFakeQuant(nn.Module):
     """
-    Moving-average observer with fake quantization.
+    Moving-average observer with simulated quantization.
 
-    Activations: per-tensor affine INT8.
-    Weights: per-output-channel symmetric INT8.
+    Tracks the minimum and maximum values of input tensors to
+    dynamically estimate quantization parameters (scale and zero-point).
+
+    Supports two quantization configurations:
+        - Activations: Per-tensor affine INT8 quantization.
+        - Weights: Per-output-channel symmetric INT8 quantization.
+
+    The observer uses an exponential moving average to update
+    the estimated value range during training.
+
+    Args:
+        channels (int, optional): Number of output channels.
+            If provided, enables per-channel quantization.
+        symmetric (bool): Whether to use symmetric quantization.
+        momentum (float): Moving-average update factor.
+        qmin (int): Minimum quantized value.
+        qmax (int): Maximum quantized value.
+
+    Buffers:
+        min_val: Observed minimum values.
+        max_val: Observed maximum values.
+        scale: Calculated quantization scaling factor.
+        zero_point: Calculated quantization zero-point.
+        observer_enabled: Controls range observation.
+        fake_quant_enabled: Controls fake quantization.
+        initialized: Indicates whether the observer has received data.
     """
-
+    
     def __init__(
         self,
         channels=None,
@@ -86,6 +133,19 @@ class MovingRangeFakeQuant(nn.Module):
         )
 
     def _reduce(self, x):
+        """
+        Calculate minimum and maximum values for observation.
+
+        Per-tensor mode reduces across all dimensions.
+        Per-channel mode reduces across every dimension except
+        the specified quantization axis.
+
+        Args:
+            x (torch.Tensor): Input tensor.
+
+        Returns:
+            tuple: Observed minimum and maximum values.
+        """
         x = x.detach()
 
         if self.axis < 0:
@@ -103,9 +163,21 @@ class MovingRangeFakeQuant(nn.Module):
 
     @torch.no_grad()
     def _update_observer(self, x):
+        """
+        Update observed ranges and calculate quantization parameters.
 
+        The first observation initializes the minimum and maximum.
+        Subsequent observations update the ranges using an exponential
+        moving average controlled by the momentum parameter.
+
+        For symmetric quantization, the range is centered around zero.
+        For affine quantization, the zero-point is calculated to
+        accommodate asymmetric value distributions.
+
+        Args:
+            x (torch.Tensor): Tensor being observed.
+        """
         current_min, current_max = self._reduce(x)
-
         current_min = current_min.to(
             self.min_val.device,
             dtype=torch.float32
@@ -171,7 +243,18 @@ class MovingRangeFakeQuant(nn.Module):
         self.zero_point.copy_(zero_point)
 
     def forward(self, x):
+        """
+        Observe the input and apply fake quantization when enabled.
 
+        Observation occurs only during training and when the observer
+        is enabled. Fake quantization can be independently disabled.
+
+        Args:
+            x (torch.Tensor): Input floating-point tensor.
+
+        Returns:
+            torch.Tensor: Original or fake-quantized tensor.
+        """
         if self.training and bool(
             self.observer_enabled.item()
         ):
@@ -193,24 +276,44 @@ class MovingRangeFakeQuant(nn.Module):
         )
 
     def freeze_observer(self):
+        """Stop updating the observed minimum and maximum values"""
         self.observer_enabled.zero_()
 
     def enable_observer(self):
+        """Resume updating the observed quantization ranges"""
         self.observer_enabled.fill_(1)
 
     def enable_fake_quant(self):
+        """Enable simulated quantization during forward passes"""
         self.fake_quant_enabled.fill_(1)
 
     def disable_fake_quant(self):
+        """Disable simulated quantization and return original values"""
         self.fake_quant_enabled.zero_()
 
 
 class QATConv2d(nn.Module):
     """
-    Conv2d with activation and weight fake quantization.
-    Original convolution parameters are retained and fine-tuned.
-    """
+    Quantization-Aware Training wrapper for nn.Conv2d.
 
+    Preserves the original convolution weights and bias as trainable
+    floating-point parameters while simulating INT8 quantization
+    during forward propagation.
+
+    Three fake quantization modules are applied:
+        1. Input fake quantization: Per-tensor affine quantization.
+        2. Weight fake quantization: Per-output-channel symmetric quantization.
+        3. Output fake quantization: Per-tensor affine quantization.
+
+    The convolution itself is performed using floating-point operations
+    with fake-quantized inputs and weights.
+
+    Args:
+        conv (nn.Conv2d): Original convolution layer.
+
+    Returns:
+        torch.Tensor: Fake-quantized convolution output.
+    """
     def __init__(self, conv):
 
         super().__init__()
@@ -255,7 +358,18 @@ class QATConv2d(nn.Module):
 
 
 def replace_convs_with_qat(module):
+    """
+    Recursively replace nn.Conv2d layers with QATConv2d wrappers.
 
+    Existing QATConv2d modules are skipped to prevent double wrapping.
+    Other child modules are recursively inspected for convolution layers.
+
+    Args:
+        module (nn.Module): Model or submodule to modify.
+
+    Returns:
+        nn.Module: Model with eligible convolution layers replaced.
+    """
     for name, child in list(module.named_children()):
 
         if isinstance(child, QATConv2d):
@@ -276,11 +390,32 @@ def replace_convs_with_qat(module):
 
 
 def prepare_qat_model(model):
+    """
+    Prepare a pretrained model for Quantization-Aware Training.
+
+    Replaces eligible Conv2d layers with QAT-compatible wrappers
+    while retaining their pretrained weights and biases.
+
+    Args:
+        model (nn.Module): Pretrained floating-point model.
+
+    Returns:
+        nn.Module: Model prepared for QAT.
+    """
     return replace_convs_with_qat(model)
 
 
 def freeze_observers(model):
+    """
+    Freeze quantization observers throughout the model.
 
+    Stops updating activation and weight ranges while keeping
+    fake quantization enabled. This allows the model to continue
+    fine-tuning with fixed quantization parameters.
+
+    Args:
+        model (nn.Module): QAT-prepared model.
+    """
     for module in model.modules():
 
         if isinstance(module, MovingRangeFakeQuant):
@@ -289,7 +424,15 @@ def freeze_observers(model):
 
 
 def enable_observers(model):
+    """
+    Enable quantization observers throughout the model.
 
+    Resumes updating activation and weight ranges using incoming
+    tensors while keeping fake quantization enabled.
+
+    Args:
+        model (nn.Module): QAT-prepared model.
+    """
     for module in model.modules():
 
         if isinstance(module, MovingRangeFakeQuant):
@@ -298,7 +441,15 @@ def enable_observers(model):
 
 
 def count_qat_convs(model):
+    """
+    Count the number of QAT-wrapped convolution layers.
 
+    Args:
+        model (nn.Module): Model to inspect.
+
+    Returns:
+        int: Total number of QATConv2d modules.
+    """
     return sum(
         isinstance(module, QATConv2d)
         for module in model.modules()

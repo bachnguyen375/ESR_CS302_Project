@@ -24,11 +24,7 @@ from quantize_SPAN_QAT import (
     count_qat_convs,
 )
 
-
-# --------------------------------------------------
 # Configuration
-# --------------------------------------------------
-
 TRAIN_HR_DIR = "datasets/DIV2K_train_HR"
 CHECKPOINT_PATH = "model_zoo/SPAN.pth"
 OUTPUT_DIR = "model_zoo"
@@ -42,12 +38,28 @@ FREEZE_OBSERVER_EPOCH = 15
 NUM_WORKERS = 0
 
 
-# --------------------------------------------------
 # Dataset
-# --------------------------------------------------
-
 class SRTrainingDataset(Dataset):
+    """
+    Dataset for training a super-resolution model using paired LR-HR images.
 
+    Original high-resolution (HR) images are loaded, normalized to [0, 1],
+    and randomly cropped into fixed-size patches. Corresponding low-resolution
+    (LR) patches are generated through bicubic downsampling.
+
+    Each sample returns an LR-HR tensor pair for supervised training.
+
+    Args:
+        image_dir (str): Directory containing HR training images.
+        scale (int): Downscaling factor used to generate LR images.
+        patch_size (int): Spatial size of the HR training patches.
+
+    Returns:
+        lr (torch.Tensor): LR image tensor with shape
+            (3, patch_size // scale, patch_size // scale).
+        hr (torch.Tensor): HR image tensor with shape
+            (3, patch_size, patch_size).
+    """
     def __init__(self, image_dir, scale=4, patch_size=128):
         self.image_paths = sorted(
             glob.glob(os.path.join(image_dir, "*.png"))
@@ -67,10 +79,19 @@ class SRTrainingDataset(Dataset):
             )
 
     def __len__(self):
+        """Return the total number of training images."""
         return len(self.image_paths)
 
     def __getitem__(self, index):
+        """
+        Load an image and generate a randomly cropped LR-HR training pair.
 
+        Args:
+            index (int): Index of the HR image to load.
+
+        Returns:
+            tuple: Bicubic-downsampled LR tensor and original HR tensor.
+        """
         image = Image.open(
             self.image_paths[index]
         ).convert("RGB")
@@ -121,11 +142,23 @@ class SRTrainingDataset(Dataset):
         return lr, hr
 
 
-# --------------------------------------------------
 # Checkpoint loading
-# --------------------------------------------------
-
 def load_pretrained_model(checkpoint_path, device):
+    """
+    Load a pretrained FP32 SPAN model from a checkpoint.
+
+    Supports multiple checkpoint formats, including params_ema, params,
+    state_dict, and raw state dictionaries. Removes the DataParallel
+    'module.' prefix when present and infers the feature channel count
+    from the checkpoint weights.
+
+    Args:
+        checkpoint_path (str): Path to the pretrained SPAN checkpoint.
+        device (torch.device): Device on which the model will be loaded.
+
+    Returns:
+        SPAN: Pretrained SPAN model loaded onto the specified device.
+    """
     checkpoint = torch.load(
         checkpoint_path,
         map_location="cpu"
@@ -194,12 +227,26 @@ def load_pretrained_model(checkpoint_path, device):
     return model.to(device)
 
 
-# --------------------------------------------------
 # Training
-# --------------------------------------------------
-
 def train(args):
+    """
+    Perform Quantization-Aware Training (QAT) on a pretrained SPAN model.
 
+    The training pipeline:
+        1. Select the available computation device (CUDA or CPU).
+        2. Load pretrained FP32 SPAN weights.
+        3. Replace eligible convolution layers with QAT-compatible wrappers.
+        4. Generate LR-HR training pairs through random cropping and
+           bicubic downsampling.
+        5. Fine-tune the model using L1 reconstruction loss.
+        6. Freeze quantization observers after the specified epoch.
+        7. Save model and optimizer checkpoints after every epoch.
+
+    Args:
+        args (argparse.Namespace): Training configuration containing
+            dataset paths, checkpoint settings, optimization parameters,
+            and QAT observer settings.
+    """
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
@@ -217,14 +264,8 @@ def train(args):
     print("Pretrained SPAN loaded.")
 
     # 2. Replace Conv2d layers with QAT wrappers.
-    # Do this AFTER loading the original checkpoint.
     model = prepare_qat_model(model)
-
-    print(
-        "QAT convolution layers:",
-        count_qat_convs(model)
-    )
-
+    print("QAT convolution layers:", count_qat_convs(model))
     model.train()
 
     # 3. Dataset.
@@ -327,73 +368,22 @@ def train(args):
         print("Saved:", checkpoint_path)
 
 
-# --------------------------------------------------
 # Main
-# --------------------------------------------------
-
 if __name__ == "__main__":
-
+    """
+    Parse command-line arguments and launch QAT training.
+    """
     parser = argparse.ArgumentParser()
-
-    parser.add_argument(
-        "--train_dir",
-        type=str,
-        default=TRAIN_HR_DIR
-    )
-
-    parser.add_argument(
-        "--checkpoint",
-        type=str,
-        default=CHECKPOINT_PATH
-    )
-
-    parser.add_argument(
-        "--output_dir",
-        type=str,
-        default=OUTPUT_DIR
-    )
-
-    parser.add_argument(
-        "--scale",
-        type=int,
-        default=SCALE
-    )
-
-    parser.add_argument(
-        "--patch_size",
-        type=int,
-        default=HR_PATCH_SIZE
-    )
-
-    parser.add_argument(
-        "--batch_size",
-        type=int,
-        default=BATCH_SIZE
-    )
-
-    parser.add_argument(
-        "--epochs",
-        type=int,
-        default=EPOCHS
-    )
-
-    parser.add_argument(
-        "--lr",
-        type=float,
-        default=LEARNING_RATE
-    )
-
-    parser.add_argument(
-        "--freeze_epoch",
-        type=int,
-        default=FREEZE_OBSERVER_EPOCH
-    )
-
-    parser.add_argument(
-        "--num_workers",
-        type=int,
-        default=NUM_WORKERS
-    )
+    parser.add_argument("--train_dir", type=str, default=TRAIN_HR_DIR)
+    parser.add_argument("--checkpoint", type=str, default=CHECKPOINT_PATH)
+    parser.add_argument("--output_dir", type=str, default=OUTPUT_DIR)
+    parser.add_argument("--scale", type=int, default=SCALE)
+    parser.add_argument("--patch_size", type=int, default=HR_PATCH_SIZE)
+    parser.add_argument("--batch_size", type=int, default=BATCH_SIZE)
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
+    parser.add_argument("--lr", type=float, default=LEARNING_RATE)
+    parser.add_argument("--freeze_epoch", type=int, default=FREEZE_OBSERVER_EPOCH)
+    parser.add_argument("--num_workers", type=int, default=NUM_WORKERS)
 
     args = parser.parse_args()
 

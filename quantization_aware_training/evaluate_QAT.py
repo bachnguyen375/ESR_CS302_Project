@@ -12,12 +12,22 @@ from models.SPAN import SPAN
 
 from quantize_SPAN_QAT import (prepare_qat_model, count_qat_convs)
 from utils.utils_evaluate import evaluate_dataset
-from utils.utils_image_processor import (load_rgb, tensor_to_image)
+from utils.utils_image_processor import (tensor_to_image)
+
+"""
+Evaluate a Quantization-Aware Trained (QAT) SPAN model for
+single-image super-resolution.
+
+This script reconstructs the QAT model architecture from the original
+pretrained FP32 SPAN checkpoint, restores the trained QAT weights and
+quantization parameters, and evaluates its super-resolution performance.
+
+@author: Bach
+"""
 
 DATASET_DIR = "datasets/DIV2K_LSDIR_valid_HR"
 OUTPUT_DIR = "results/span_qat"
 MODEL_PATH = "model_zoo/SPAN_QAT.pth"
-
 DEVICE = torch.device(
     "cuda" if torch.cuda.is_available() else
     "cpu"
