@@ -105,5 +105,5 @@ if __name__ == "__main__":
         onnx_path="model_zoo/SPAN.onnx",
         output_path="model_zoo/SPAN_int8.onnx",
         calibration_dir="datasets/DIV2K_LSDIR_valid_LR",
-        num_images=100
+        num_images=10
     )
