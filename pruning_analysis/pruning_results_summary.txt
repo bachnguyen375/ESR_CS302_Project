@@ -1,0 +1,36 @@
+SPAN POST-TRAINING STRUCTURED PRUNING RESULTS
+====================================================
+
+Dataset: DIV2K_LSDIR_valid_HR
+Images: first 100 sorted images
+Scale: x4
+LR generation: Bicubic
+Device: CPU
+Fine-tuning: Not performed
+
+Original SPAN (28 channels)
+  Parameters: 150,688
+  Parameter reduction: 0.00%
+  PSNR: 25.0332 dB
+  SSIM: 0.7608
+  Inference time: 507.1 ms/image
+
+Pruned SPAN (24 channels)
+  Parameters: 112,368
+  Parameter reduction: 25.43%
+  PSNR: 17.8881 dB
+  SSIM: 0.3276
+  Inference time: 409.7 ms/image
+
+Pruned SPAN (20 channels)
+  Parameters: 79,648
+  Parameter reduction: 47.14%
+  PSNR: 7.9891 dB
+  SSIM: 0.0120
+  Inference time: 412.0 ms/image
+
+Interpretation:
+- Parameter count decreased as channels were removed.
+- PSNR and SSIM decreased substantially in these runs.
+- Timing differences are based on single CPU runs and need repeated benchmarking.
+- Fine-tuning may be investigated as future work; it was not part of these results.
