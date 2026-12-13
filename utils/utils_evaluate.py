@@ -45,6 +45,31 @@ def evaluate_dataset(
     num_images=100,
     device=None
 ):
+    """
+    Evaluate an upscale model on a dataset using PSNR, SSIM, and inference time.
+
+    The function selects the first N images from the dataset, generates
+    low-resolution (LR) inputs using bicubic downsampling, and reconstructs
+    high-resolution (SR) images using the provided upscaling function.
+
+    It measures reconstruction quality against the original high-resolution
+    (HR) images, records inference time, saves the reconstructed images,
+    and reports the average evaluation metrics.
+
+    Args:
+        dataset_dir (str): Directory containing high-resolution test images.
+        output_dir (str): Directory where reconstructed images are saved.
+        upscale_fn (callable): Function that performs super-resolution.
+        model_name (str): Name of the model being evaluated.
+        scale (int): Super-resolution scaling factor (e.g., 4 for x4).
+        num_images (int): Maximum number of images to evaluate.
+        device (torch.device, optional): Device used for inference (CPU, MPS, or CUDA).
+
+    Returns:
+        avg_psnr (float): Average PSNR across evaluated images (dB).
+        avg_ssim (float): Average SSIM across evaluated images.
+        avg_time (float): Average inference time per image (seconds).
+    """
 
     os.makedirs(output_dir, exist_ok=True)
 
@@ -127,6 +152,9 @@ def evaluate_dataset(
     return avg_psnr, avg_ssim, avg_time
 
 def logging(model_name, scale, avg_psnr, avg_ssim, avg_time, inference_times, num_image):
+    """
+    Log data for comparison, used in evaluate_dataset()
+    """
     print(f"\n========== {model_name} Results ==========")
     print(f"Images evaluated: {num_image}")
     print(f"Scale factor: x{scale}")
