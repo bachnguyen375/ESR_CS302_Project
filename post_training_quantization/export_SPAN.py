@@ -1,28 +1,26 @@
-import torch
 import os
 import sys
+import torch
+import numpy as np
+from PIL import Image
 
-sys.path.insert(
-    0,
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-)
-
+sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from models.SPAN import load_model, prepare_span_for_export
 
 DEVICE = torch.device("cpu")
-
+IMAGE_PATH = "datasets/DIV2K_LSDIR_valid_HR/0801.png"
 CHECKPOINT = "model_zoo/SPAN.pth"
 OUTPUT_PATH = "model_zoo/SPAN.onnx"
 
 def export_span():
-
     model = load_model(CHECKPOINT, DEVICE)
     model = prepare_span_for_export(model)
-
     model.eval()
 
-    # Dummy LR image: RGB, normalized [0, 1]
-    dummy_input = torch.rand(1, 3, 64, 64)
+    img = Image.open(IMAGE_PATH).convert("RGB")
+    lr_img = img.resize((img.width // 4, img.height // 4), Image.Resampling.BICUBIC)
+    lr_array = np.asarray(lr_img, dtype=np.float32) / 255.0
+    dummy_input = torch.from_numpy(lr_array.transpose(2, 0, 1)).unsqueeze(0)
 
     torch.onnx.export(
         model,
