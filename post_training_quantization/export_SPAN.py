@@ -12,6 +12,13 @@ IMAGE_PATH = "datasets/DIV2K_LSDIR_valid_HR/0801.png"
 CHECKPOINT = "model_zoo/SPAN.pth"
 OUTPUT_PATH = "model_zoo/SPAN.onnx"
 
+"""
+Exports the pretrained SPAN model into ONNX format for deployment and inference.
+The script loads the trained checkpoint, prepares the model for ONNX export, and sets it to evaluation mode.
+The dummy input is converted into a normalized NCHW tensor and used to trace the model during ONNX export. 
+
+@author: Bach
+"""
 def export_span():
     model = load_model(CHECKPOINT, DEVICE)
     model = prepare_span_for_export(model)

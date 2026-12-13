@@ -11,6 +11,15 @@ from onnxruntime.quantization import (
     CalibrationMethod
 )
 
+"""
+Performs static INT8 Post-Training Quantization (PTQ) on the exported SPAN ONNX model.
+The script loads calibration images, normalizes them, and converts them from HWC to NCHW format to match the model's input requirements.
+A CalibrationDataReader supplies these images to ONNX Runtime, which collects activation statistics using MinMax calibration.
+The model is quantized using the QDQ format, with INT8 weights and activations. 
+The quantized model is saved as SPAN_int8.onnx for subsequent evaluation and comparison against the original FP32 model.
+
+@author: Bach
+"""
 class SPANCalibrationReader(CalibrationDataReader):
 
     def __init__(
@@ -100,7 +109,6 @@ def quantize_span(
 
 
 if __name__ == "__main__":
-
     quantize_span(
         onnx_path="model_zoo/SPAN.onnx",
         output_path="model_zoo/SPAN_int8.onnx",
