@@ -122,7 +122,7 @@ def evaluate_dataset(
     avg_psnr = np.mean(psnr_values)
     avg_ssim = np.mean(ssim_values)
     avg_time = np.mean(inference_times)
-    logging(model_name, scale, avg_psnr, avg_ssim, avg_time, inference_times, len(image_path))
+    logging(model_name, scale, avg_psnr, avg_ssim, avg_time, inference_times, len(image_paths))
 
     return avg_psnr, avg_ssim, avg_time
 
