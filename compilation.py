@@ -10,7 +10,7 @@ MODELS = {
     0: {
         "name": "bicubic",
         "script": "models/bicubic.py",
-        "device_support": False,
+        "device_support": False, # If true, run on mps
     },
 
     1: {
@@ -22,7 +22,7 @@ MODELS = {
     2: {
         "name": "span",
         "script": "models/SPAN.py",
-        "device_support": False, # If true, run on mps
+        "device_support": False,
     },
 
     3: {
@@ -30,8 +30,13 @@ MODELS = {
         "script": "post_training_quantization/evaluate_PTQ.py",
         "device_support": False,
     },
-}
 
+    4: {
+        "name": "span_qat",
+        "script": "quantization_aware_training/evaluate_QAT.py",
+        "device_support": False,
+    }
+}
 
 # Device Selection
 def select_device(requested_device):
@@ -52,7 +57,6 @@ def select_device(requested_device):
         if not torch.backends.mps.is_available():
             raise RuntimeError("MPS is unavailable.")
     return requested_device
-
 
 # Run Selected Algorithm
 def run_model(args):

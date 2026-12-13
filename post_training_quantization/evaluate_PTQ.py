@@ -65,14 +65,11 @@ class SPANINT8:
 
 # Main
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="SPAN INT8 PTQ Evaluation"
-    )
-
+    parser = argparse.ArgumentParser(description="SPAN INT8 PTQ Evaluation")
     parser.add_argument("--scale", type=int, default=SCALE)
     parser.add_argument("--num_images", type=int, default=NUM_IMAGES)
     parser.add_argument("--dataset", type=str, default=DATASET_DIR)
-    parser.add_argument("--output", type=str, default="results/span_int8")
+    parser.add_argument("--output", type=str, default=OUTPUT_DIR)
     parser.add_argument("--checkpoint", type=str, default=MODEL_PATH)
 
     parser.add_argument(

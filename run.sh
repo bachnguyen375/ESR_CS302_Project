@@ -2,7 +2,7 @@
 
 # Dataset and output directories
 DATA_DIR="./datasets/DIV2K_LSDIR_valid_HR"
-SAVE_DIR="./results"
+SAVE_DIR="./results/test_folder"
 
 # Device selection: auto, mps, or cpu
 DEVICE="auto"
@@ -17,7 +17,7 @@ SCALE=4
 # 3 = SPAN_Quantize INT8 PTQ
 # 4 = SPAN_Quantize INT8 QAT
 
-MODEL_ID=2
+MODEL_ID=4
 
 python3 compilation.py \
     --data_dir "$DATA_DIR" \
