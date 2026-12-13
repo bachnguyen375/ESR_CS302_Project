@@ -14,7 +14,12 @@ sys.path.insert(0, PROJECT_ROOT)
 from utils.utils_evaluate import evaluate_dataset
 
 """
-PTQ Implementation
+Evaluates the INT8 PTQ version of SPAN using ONNX Runtime on the DIV2K-LSDIR validation dataset.
+The script loads the quantized ONNX model and performs CPU inference. 
+Input images are normalized and converted from (Height, Width, Channels) to (Batch, Channels, Height, Width) format before passing onto the model.
+The super-resolved outputs are then converted back into PIL images for evaluation.
+
+Evaluating followed the evaluate_dataset() pipeline in utils
 @author: Bach
 """
 
@@ -28,7 +33,11 @@ DEVICE = torch.device(
 SCALE = 4
 NUM_IMAGES = 100
 
-
+"""
+SPANINT8
+This class acts as a wrapper around the ONNX INT8 model. 
+It handles model loading, input preprocessing, inference, and output conversion.
+"""
 class SPANINT8:
     def __init__(self, model_path):
 
@@ -40,24 +49,15 @@ class SPANINT8:
         self.input_name = self.session.get_inputs()[0].name
 
     def upscale(self, lr):
+        """
+        Upscale via Pre-processing => Model inference => Post-processing
+        """
+        lr_array = (np.asarray(lr, dtype=np.float32) / 255.0)
+        lr_array = np.transpose(lr_array,(2, 0, 1))[None, ...]
 
-        lr_array = (
-            np.asarray(lr, dtype=np.float32) / 255.0
-        )
-
-        lr_array = np.transpose(
-            lr_array,
-            (2, 0, 1)
-        )[None, ...]
-
-        sr = self.session.run(
-            None,
-            {self.input_name: lr_array}
-        )[0]
-
+        sr = self.session.run(None, {self.input_name: lr_array})[0]
         sr = sr.squeeze(0)
         sr = np.transpose(sr, (1, 2, 0))
-
         sr = np.clip(sr, 0, 1)
         sr = (sr * 255).round().astype(np.uint8)
 
