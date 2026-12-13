@@ -7,7 +7,7 @@ SAVE_DIR="./results/test_folder"
 # Device selection: auto, mps, or cpu
 DEVICE="auto"
 
-NUM_IMAGES=100
+NUM_IMAGES=10
 SCALE=4
 
 # Model ID
@@ -17,7 +17,7 @@ SCALE=4
 # 3 = SPAN_Quantize INT8 PTQ
 # 4 = SPAN_Quantize INT8 QAT
 
-MODEL_ID=4
+MODEL_ID=0
 
 python3 compilation.py \
     --data_dir "$DATA_DIR" \
