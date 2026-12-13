@@ -6,6 +6,7 @@ import os
 import numpy as np
 from PIL import Image
 from tqdm import tqdm
+
 from skimage.metrics import (
     peak_signal_noise_ratio,
     structural_similarity
@@ -121,14 +122,16 @@ def evaluate_dataset(
     avg_psnr = np.mean(psnr_values)
     avg_ssim = np.mean(ssim_values)
     avg_time = np.mean(inference_times)
+    logging(model_name, scale, avg_psnr, avg_ssim, avg_time, inference_times, len(image_path))
 
+    return avg_psnr, avg_ssim, avg_time
+
+def logging(model_name, scale, avg_psnr, avg_ssim, avg_time, inference_times, num_image):
     print(f"\n========== {model_name} Results ==========")
-    print(f"Images evaluated: {len(image_paths)}")
+    print(f"Images evaluated: {num_image}")
     print(f"Scale factor: x{scale}")
     print(f"Average PSNR: {avg_psnr:.4f} dB")
     print(f"Average SSIM: {avg_ssim:.4f}")
     print(f"Average inference time: {avg_time:.6f} seconds")
     print(f"Total inference time: {sum(inference_times):.4f} seconds")
     print("=====================================")
-
-    return avg_psnr, avg_ssim, avg_time

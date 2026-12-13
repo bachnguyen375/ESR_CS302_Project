@@ -41,6 +41,7 @@ Total inference time: 14.3968 seconds
 SPAN_QAT
 ========== SPAN QAT Results ==========
 Images evaluated: 100
+Scale factor: x4
 Average PSNR: 23.3361 dB
 Average SSIM: 0.6583
 Average inference time: 1.222070 seconds

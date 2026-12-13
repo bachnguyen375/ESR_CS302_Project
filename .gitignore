@@ -18,6 +18,7 @@ __pycache__/
 results_run*.txt
 
 # Data
-datasets/
+datasets/DIV2K_LSDIR_valid_LR
 results/test_folder
 quantization_aware_training/test.py
+post_training_quantization/test.py
