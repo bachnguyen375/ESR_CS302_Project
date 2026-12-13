@@ -1,7 +1,7 @@
 # Efficient Image Super-Resolution (ESR) with SPAN
 
 **Course:** CS302 – Computer Vision  
-**Project:** Efficient Super-Resolution through Model Quantization  
+**Project:** Efficient Super-Resolution through Model Quantization and Pruning
 **Framework:** PyTorch, ONNX, ONNX Runtime
 
 ## 1. Project Overview
@@ -102,6 +102,27 @@ The custom QAT implementation simulates INT8 quantization during training using 
 
 Therefore, QAT reconstruction results and actual INT8 deployment performance should be evaluated separately.
 
+### 2.5 Post-Training Structured Pruning
+
+In addition to quantization, this project explores structured channel pruning to reduce the computational complexity of the SPAN architecture.
+
+Unlike PTQ and QAT, which reduce the numerical precision of model weights and activations, structured pruning removes selected feature channels from the network entirely.
+
+#### Pruning Strategy
+
+The implementation uses a global L1-norm-based channel importance criterion.
+
+First, the pretrained SPAN checkpoint is loaded. The importance of each feature channel is calculated by aggregating the absolute weight values of its corresponding output filters across selected convolutional layers:
+- Initial convolution (conv_1)
+- All convolutional layers in the six SPAB blocks
+- Final feature convolution (conv_2)
+
+The importance score for channel (c) is: [I_c = \sum_{l \in L}\sum_{i,j,k}|W_{l,c,i,j,k}|]
+
+Channels with larger importance scores are considered more significant.
+
+The algorithm then selects the top-K channels and removes the remaining channels from the network.
+
 ## 3. Project Structure
 
 The following structure describes the main components of the project. Exact script names and additional files may vary between experiment branches.
@@ -120,18 +141,27 @@ ESR_Project/
 │
 ├── quantization_aware_training/
 │   ├── quantize_SPAN_QAT.py
-│   ├── train_QAT.py
+│   ├── train_SPAN_QAT.py
 │   └── evaluate_QAT.py
 │
 ├── post_training_quantization/
 │   ├── export_span.py
-│   ├── calibration.py
-│   └── SPAN_INT8_PTQ.py
+│   ├── evaluate_PTQ.py
+│   └── quantize_SPAN.py
+│
+├── post_training_structured pruning/
+│   ├── evaluate_pruned.py
+│   └── prune_SPAN.py
+│
+├── pruning_analysis/
 │
 ├── model_zoo/
 │   ├── SPAN.pth
 │   ├── SPAN.onnx
 │   ├── SPAN_int8.onnx
+│   ├── SPAN_pruned_24.pth
+│   ├── SPAN_pruned.pth
+│   ├── span_qat_train/
 │   └── SPAN_QAT.pth
 │
 ├── datasets/
@@ -285,6 +315,24 @@ model_zoo/SPAN_QAT.pth
 
 Evaluate the resulting checkpoint using the QAT evaluation script.
 
+### 6.5 Run Prune
+The script performs the following operations:
+1. Load the pretrained SPAN checkpoint.
+2. Calculate global channel importance.
+3. Select the most important channels.
+4. Construct the reduced SPAN architecture.
+5. Transfer the selected pretrained weights.
+6. Save the pruned checkpoint.
+7. Perform a dummy inference test to verify the output dimensions.
+
+#### Run the pruning process:
+```text
+python pruning/prune_SPAN.py \
+    --checkpoint model_zoo/SPAN.pth \
+    --keep_channels 20 \
+    --output model_zoo/SPAN_pruned_20.pth
+```
+
 ## 7. Evaluation Metrics
 
 The project evaluates reconstruction quality and computational efficiency.
@@ -340,21 +388,7 @@ SPAN_QAT
 PS. The time improved compared to the presentation
 since model was trained on LR dataset rather than resampling HR (Bicubic) like other models
 
-### Expected Analysis
-
-**SPAN FP32**
-
-Serves as the original reference model and establishes the reconstruction-quality baseline.
-
-**SPAN INT8 PTQ**
-
-Investigates the efficiency benefits of static quantization. Quantization may introduce reconstruction errors because the pretrained model has not been fine-tuned to compensate for lower-precision representations.
-
-**SPAN INT8 QAT**
-
-Investigates whether fine-tuning with simulated quantization can recover some of the reconstruction quality lost during PTQ.
-
-The final comparison should consider both reconstruction quality and inference efficiency rather than relying on a single metric.
+Pruning: In results/pruning_results.txt
 
 ## 9. Implementation Considerations
 
@@ -412,4 +446,11 @@ This project explores the application of model quantization to efficient image s
 By comparing FP32 inference, INT8 PTQ, and QAT, the project investigates the relationship between reconstruction quality and computational efficiency.
 
 The experiments successfully demonstrated the effectiveness of INT8 quantization in reducing model size. QAT also improved image reconstruction quality compared to PTQ INT8 and achieved shorter inference times than the baseline SPAN model. However, both quantized models still produced lower image quality than the original FP32 SPAN model, reflecting the expected trade-off between computational efficiency and reconstruction fidelity.
+
+Structured pruning successfully reduced the number of model parameters.
+- The 24-channel model reduced parameters by 25.43%.
+- The 20-channel model reduced parameters by 47.15%.
+- Both pruned models experienced substantial degradation in PSNR and SSIM.
+- The current weight-magnitude-based channel selection method did not preserve reconstruction quality.
+- Inference-time improvements were not consistent enough to establish a reliable speedup.
 ---
