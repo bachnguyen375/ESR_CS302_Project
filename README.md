@@ -154,7 +154,6 @@ The project uses high-resolution images from the DIV2K/LSDIR datasets.
 |---|---|
 | DIV2K Training HR | QAT training |
 | DIV2K/LSDIR Validation HR | Model evaluation |
-| Calibration images | PTQ calibration |
 
 The main experiment uses a 4× upscaling factor.
 
@@ -190,9 +189,7 @@ The project uses the following main dependencies:
 Install the required packages:
 
 ```bash
-python -m pip install torch torchvision
-python -m pip install numpy pillow scikit-image tqdm
-python -m pip install onnx onnxruntime
+pip install -r requirements.txt
 ```
 
 The appropriate PyTorch and ONNX Runtime versions depend on the execution environment.
@@ -338,7 +335,10 @@ SPAN_QAT
 - Average PSNR: 23.3316 dB
 - Average SSIM: 0.6582
 - Average inference time: 0.492098 seconds
-- Total inference time: 49.2098 seconds
+- Total inference time: 49.2098 seconds 
+
+PS. The time improved compared to the presentation
+since model was trained on LR dataset rather than resampling HR (Bicubic) like other models
 
 ### Expected Analysis
 
@@ -411,6 +411,5 @@ This project explores the application of model quantization to efficient image s
 
 By comparing FP32 inference, INT8 PTQ, and QAT, the project investigates the relationship between reconstruction quality and computational efficiency.
 
-The experiments demonstrate the importance of evaluating quantization not only through model precision and size but also through its effects on image reconstruction and actual deployment performance.
-
+The experiments successfully demonstrated the effectiveness of INT8 quantization in reducing model size. QAT also improved image reconstruction quality compared to PTQ INT8 and achieved shorter inference times than the baseline SPAN model. However, both quantized models still produced lower image quality than the original FP32 SPAN model, reflecting the expected trade-off between computational efficiency and reconstruction fidelity.
 ---
